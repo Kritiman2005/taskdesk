@@ -392,7 +392,7 @@ export function register(router: Router) {
       return json(res, 200, { dir, folders: subfolders(dir) });
     }
     // The new-task folder picker's path completion: the folders directly inside `dir` that start with `prefix`
-    // (only inside the person's own home; a slow disk gives none after 2 s).
+    // (on a server with several people only inside the person's own home, like `folders/sub`; a slow disk gives none after 2 s).
     if (parts[1] === 'folders' && parts[2] === 'children' && method === 'GET') {
       const dir = expandHome(url.searchParams.get('dir') ?? '', homeOf(ctx));
       const me = ctxPerson(ctx);
