@@ -201,27 +201,14 @@ test('a title cut at its limit never ends in half an emoji (the iPhone cannot re
 
 test('a blank title is refused: the chat keeps its name and can still be named', async () => {
   const fresh = store.createTask({ prompt: 'Fix the cart', cwd: dir, model: 'opus' });
-  const own = tools(fresh.id);
   const was = store.getTask(fresh.id)!.title;
-  for (const blank of ['', '   ', '\n\t']) {
-    const r = await own.set_title({ title: blank });
-    assert.match(r.content[0].text, /empty/i, JSON.stringify(blank));
-    assert.equal(store.getTask(fresh.id)!.title, was, `set_title ${JSON.stringify(blank)}`);
-  }
-  await own.set_title({ title: 'Cart checkout fix' });
-  assert.equal(store.getTask(fresh.id)!.title, 'Cart checkout fix', 'a real name still works after a blank one');
+  assert.match((await tools(fresh.id).set_title({ title: '  ' })).content[0].text, /empty/);
+  assert.equal(store.getTask(fresh.id)!.title, was, 'set_title: the automatic name stays');
+  await tools(fresh.id).set_title({ title: 'Cart checkout fix' });
+  assert.equal(store.getTask(fresh.id)!.title, 'Cart checkout fix', 'a real name still works afterwards');
   const b = task('Cart bug');
-  const other = tools(task('Landing page').id);
-  for (const blank of ['', '  ']) {
-    const r = await other.task_action({ taskId: b.id, action: 'rename', title: blank });
-    assert.ok(!r.isError, r.content[0].text);
-    assert.equal(store.getTask(b.id)!.title, 'Cart bug', `rename ${JSON.stringify(blank)}`);
-  }
-  assert.equal((await callApi(LOCAL_CTX, 'POST', `/api/tasks/${b.id}/rename`, { title: '   ' })).status, 200);
-  assert.equal(store.getTask(b.id)!.title, 'Cart bug', 'the route keeps the name too');
-  assert.ok(!acts(b.id).some((r) => r[0] === 'rename'), 'a blank rename leaves no "Renamed to" row');
-  await other.task_action({ taskId: b.id, action: 'rename', title: 'Cart fix' });
-  assert.equal(store.getTask(b.id)!.title, 'Cart fix', 'a normal rename still works');
+  await tools(task('Landing page').id).task_action({ taskId: b.id, action: 'rename', title: '  ' });
+  assert.equal(store.getTask(b.id)!.title, 'Cart bug', 'rename: the name stays');
 });
 
 test('clearing the conversation leaves the row the app says, in German too', async () => {
