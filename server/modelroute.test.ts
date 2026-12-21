@@ -45,9 +45,34 @@ test('wantsOpus: the person asks for Opus', () => {
   for (const t of ['Opus 5.5 is expensive, right?', 'the magnum opus of CSS', 'use sonnet']) assert.ok(!wantsOpus(t), t);
 });
 
+test('wantsOpus: a no or a why before the words is not an ask; a new clause or request after it is', () => {
+  for (const t of [
+    "please don't use opus here",
+    "don't switch to Opus",
+    'never switch to opus',
+    'no need to use the strong model',
+    'I would not use Opus for this',
+    "I wouldn't use opus",
+    'why did you use opus?',
+    'Do not try Opus on this',
+    'Please do not use the strong model.',
+  ]) assert.ok(!wantsOpus(t), t);
+  for (const t of [
+    "I don't like this answer, use opus",
+    "I don't mind the cost so use opus",
+    "Not good enough. Switch to opus.",
+    "don't use sonnet and use opus",
+    "I'm not happy with this, please use opus",
+    'can you use opus?',
+    'no, use the strong model',
+    'Why is it slow? Try opus.',
+  ]) assert.ok(wantsOpus(t), t);
+});
+
 test('upgradeReason: only routed Sonnet tasks move up', () => {
   const sonnet = { pick: 'sonnet' as const };
   assert.equal(upgradeReason(sonnet, { personText: 'use opus' }), 'you asked for Opus');
+  assert.equal(upgradeReason(sonnet, { personText: "please don't use opus here" }), null, 'a no is not an ask');
   assert.equal(upgradeReason(sonnet, { errors: 1 }), null);
   assert.match(upgradeReason(sonnet, { errors: 2 }) ?? '', /2 errors/);
   assert.match(upgradeReason(sonnet, { stuck: true }) ?? '', /stuck/);

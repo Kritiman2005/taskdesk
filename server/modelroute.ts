@@ -257,9 +257,23 @@ export function sessionOptions(
 /** One line of the route log (<data>/route/YYYY-MM-DD.jsonl): every pick and move up, for the nightly retro. */
 export type RouteLogRow = { at: number; task: string; owner?: string | null; event: 'pick' | 'up' | 'early-keep'; model: 'opus' | 'sonnet'; effort?: RouteEffort; provider?: string; mode: RouteMode; reason: string; title?: string };
 
-/** The person asks for the strong model in a message ("use opus", "use strong model", "switch to strong", "nimm Opus"). */
+const ASKS_FOR_OPUS = /\b(?:use|switch to|move to|go to|take|try|nimm|nutze|wechsel(?:e)? (?:zu|auf))\s+(?:the\s+)?(?:(?:claude\s+)?opus|strong(?:\s+model)?)\b/gi;
+/** Where a clause ends before the words: a stop or comma, or a word that starts a new request ("..., so use opus"). */
+const CLAUSE_END = /[.!?;:,\n]|\b(?:so|but|and|then|instead|please)\b/gi;
+/** A "no" or a "why" in the words before it: "don't use opus", "no need to use the strong model", "why did you use opus?". */
+const NOT_A_REQUEST = /\b(?:not|no|never|without|avoid|why|dont|didnt|cant|wont|how come|did you)\b|n['’]t\b/i;
+
+/** The person asks for the strong model in a message ("use opus", "use strong model", "switch to strong", "nimm Opus").
+ *  Only the clause before the words counts: "don't use opus", "never switch to opus" and "why did you use opus?" are not
+ *  asks, "I don't like this, use opus" and "I don't mind the cost so use opus" are. */
 export function wantsOpus(text: string): boolean {
-  return /\b(use|switch to|move to|go to|take|try|nimm|nutze|wechsel(?:e)? (?:zu|auf))\s+(?:the\s+)?(?:(claude\s+)?opus|strong(?:\s+model)?)\b/i.test(text) || /^\s*opus[.!]?\s*$/i.test(text);
+  for (const m of text.matchAll(ASKS_FOR_OPUS)) {
+    const before = text.slice(0, m.index);
+    let start = 0;
+    for (const b of before.matchAll(CLAUSE_END)) start = b.index + b[0].length;
+    if (!NOT_A_REQUEST.test(before.slice(start))) return true;
+  }
+  return /^\s*opus[.!]?\s*$/i.test(text);
 }
 
 /** Turn errors in a row after which a Sonnet task moves up to Opus. */
