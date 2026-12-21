@@ -239,6 +239,30 @@ test('the allowlist takes user ids only', () => {
   assert.deepEqual(dc.setDiscordAllow(null, [ADA, ` ${ADA} `]).allow, [ADA]);
 });
 
+test('taking a user off the allowlist: the agent no longer writes to their direct message', async () => {
+  const BOB = '200000000000000002';
+  const file = path.join(dir, 'data', 'channels', 'discord', 'local', 'config.json');
+  const cfg = () => JSON.parse(fs.readFileSync(file, 'utf8')) as { chatId: string | null };
+  const dms = { [ADA]: { channel: '300000000000000001', last: '1' }, [BOB]: { channel: '300000000000000002', last: '2' } };
+  const put = (chatId: string) => fs.writeFileSync(file, JSON.stringify({ ...cfg(), allow: [ADA, BOB], chatId, dms }));
+  const wentTo = async () => {
+    calls.length = 0;
+    await dc.discordChannel.send(null, { parts: ['Your summary'], media: [] });
+    return calls.filter((c) => /^\/channels\/\d+\/messages$/.test(c.route)).map((c) => c.route.split('/')[2]);
+  };
+  put('300000000000000002');
+  assert.deepEqual(await wentTo(), ['300000000000000002']);
+  dc.setDiscordAllow(null, [ADA]);
+  assert.equal(cfg().chatId, null);
+  assert.deepEqual(await wentTo(), [], 'a removed user gets nothing');
+  put('300000000000000001');
+  dc.setDiscordAllow(null, [ADA]);
+  assert.equal(cfg().chatId, '300000000000000001');
+  assert.deepEqual(await wentTo(), ['300000000000000001']);
+  dc.setDiscordAllow(null, [ADA, BOB]);
+  assert.equal(cfg().chatId, '300000000000000001', 'adding a user changes nothing');
+});
+
 test('Disconnect forgets the token, who may write and open link codes', async () => {
   const { code } = dc.discordLink(null);
   const st = dc.discordUnlink(null);

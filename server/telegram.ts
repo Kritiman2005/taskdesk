@@ -13,7 +13,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, botTaken, chatKept, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -126,7 +126,10 @@ export function telegramLink(person: string | null): TelegramStatus {
 export function setTelegramAllow(person: string | null, ids: unknown): TelegramStatus {
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim());
   if (list.some((x) => !/^\d{3,15}$/.test(x))) throw new Error('Telegram user ids are numbers.');
-  files.write(person, { allow: [...new Set(list)] });
+  const before = files.read(person);
+  const allow = [...new Set(list)];
+  // A private chat's id is the user's id (groups are refused), so the reply address is a remaining person's or none.
+  files.write(person, { allow, chatId: chatKept(before.allow, allow, before.chatId, (u) => u) });
   return telegramStatus(person);
 }
 

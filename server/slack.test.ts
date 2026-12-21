@@ -190,6 +190,29 @@ test('the allowlist takes member ids only', () => {
   assert.deepEqual(sl.setSlackAllow(null, ['uada00001', 'UADA00001']).allow, ['UADA00001']);
 });
 
+test('taking a user off the allowlist: the agent no longer writes to their direct message', async () => {
+  const file = path.join(dir, 'data', 'channels', 'slack', 'local', 'config.json');
+  const cfg = () => JSON.parse(fs.readFileSync(file, 'utf8')) as { chatId: string | null };
+  const dms = { UADA00001: { channel: 'D0ADA' }, UBOB00002: { channel: 'D0BOB' } };
+  const put = (chatId: string) => fs.writeFileSync(file, JSON.stringify({ ...cfg(), allow: ['UADA00001', 'UBOB00002'], chatId, dms }));
+  const wentTo = async () => {
+    calls.length = 0;
+    await sl.slackChannel.send(null, { parts: ['Your summary'], media: [] });
+    return posted().map((c) => c.body.channel);
+  };
+  put('D0BOB');
+  assert.deepEqual(await wentTo(), ['D0BOB']);
+  sl.setSlackAllow(null, ['UADA00001']);
+  assert.equal(cfg().chatId, null);
+  assert.deepEqual(await wentTo(), [], 'a removed user gets nothing');
+  put('D0ADA');
+  sl.setSlackAllow(null, ['UADA00001']);
+  assert.equal(cfg().chatId, 'D0ADA');
+  assert.deepEqual(await wentTo(), ['D0ADA']);
+  sl.setSlackAllow(null, ['UADA00001', 'UBOB00002']);
+  assert.equal(cfg().chatId, 'D0ADA', 'adding a user changes nothing');
+});
+
 test('Disconnect forgets the tokens, who may write and open link codes', async () => {
   const { code } = sl.slackLink(null);
   const st = sl.slackUnlink(null);

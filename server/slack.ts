@@ -15,7 +15,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { asideUrls, botTaken, claimCode, clip, dropCodes, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
+import { asideUrls, botTaken, chatKept, claimCode, clip, dropCodes, unbold, inOrder, inbound, keyOf, linkCode, ownWords, pairSafe, personOfKey, registerChannel, saveFile, say, store, type Channel } from './channels.ts';
 
 /** `names`: how each allowed user is called ("Ada Lovelace"), shown next to their id in Settings. */
 type DmCursor = { channel: string; lastTs?: string };
@@ -209,7 +209,10 @@ export function slackLink(person: string | null): SlackStatus {
 export function setSlackAllow(person: string | null, ids: unknown): SlackStatus {
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim().toUpperCase());
   if (list.some((x) => !/^[UW][A-Z0-9]{6,14}$/.test(x))) throw new Error('Slack user ids look like U012AB3CD (profile › ⋯ › Copy member ID).');
-  files.write(person, { allow: [...new Set(list)] });
+  const before = files.read(person);
+  const allow = [...new Set(list)];
+  // The reply address goes when it may be a removed user's direct message: nothing more is sent there.
+  files.write(person, { allow, chatId: chatKept(before.allow, allow, before.chatId, (u) => before.dms?.[u]?.channel) });
   return slackStatus(person);
 }
 

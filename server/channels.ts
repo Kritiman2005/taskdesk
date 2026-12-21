@@ -122,6 +122,17 @@ export const chatTaskId = (person: string | null) => chatState(person).taskId;
 /** Whether the task is the person's chat task. */
 export const isChatTask = (task: Task | undefined): task is Task => !!task && task.channel === 'whatsapp' && chatState(task.owner ?? null).taskId === task.id;
 
+/**
+ * The reply address (`chatId`) after the allowlist changed. Everything the agent sends on its own (replies, scheduled
+ * runs, cards) goes to it, and it is the last allowed person's chat. When someone was taken off the list and the
+ * address is not provably a remaining person's chat (`chatOf`: the chat of each of them, when known), it goes: nothing
+ * more reaches the removed person, and the messenger answers again when an allowed person writes.
+ */
+export function chatKept(before: string[], after: string[], chatId: string | null, chatOf: (user: string) => string | null | undefined): string | null {
+  if (!chatId || before.every((u) => after.includes(u))) return chatId;
+  return after.some((u) => chatOf(u) === chatId) ? chatId : null;
+}
+
 /** The messenger the chat answers on now: the one the person wrote from last when it is up, else any linked one. */
 export function replyChannel(person: string | null): Channel | undefined {
   const via = channel(chatState(person).via);

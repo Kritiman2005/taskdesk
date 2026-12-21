@@ -275,3 +275,15 @@ test('toChatText: an autolink keeps its address, a type in angle brackets stays,
   assert.equal(ch.toChatText('<details><summary>Log</summary>a<br/>b</details> <a href="https://example.com">x</a>'), 'Loga\nb x');
   assert.equal(ch.toChatText('After <b>this</b> and <EM>that</EM>'), 'After this and that');
 });
+
+test('chatKept: the reply address goes only when someone was taken off and it is not a remaining person\'s chat', () => {
+  const chats: Record<string, string> = { a: 'chat-a', b: 'chat-b' };
+  const of = (u: string) => chats[u];
+  assert.equal(ch.chatKept(['a', 'b'], ['a'], 'chat-b', of), null, 'b was taken off: their chat goes');
+  assert.equal(ch.chatKept(['a', 'b'], ['a'], 'chat-a', of), 'chat-a', 'a stays: their chat stays');
+  assert.equal(ch.chatKept(['a'], ['a', 'b'], 'chat-a', of), 'chat-a', 'adding someone changes nothing');
+  assert.equal(ch.chatKept(['a', 'b'], ['a', 'b'], 'chat-b', of), 'chat-b', 'the same list changes nothing');
+  assert.equal(ch.chatKept(['a', 'b'], ['a'], 'unknown', of), null, 'a chat nobody remaining owns goes');
+  assert.equal(ch.chatKept(['a', 'b'], ['a'], null, of), null);
+  assert.equal(ch.chatKept(['a', 'b'], [], 'chat-a', of), null, 'nobody left: no address');
+});

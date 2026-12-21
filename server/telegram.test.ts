@@ -120,6 +120,31 @@ test('the allowlist takes numeric ids only', () => {
   assert.deepEqual(tg.setTelegramAllow(null, ['1001', '3003', '3003']).allow, ['1001', '3003']);
 });
 
+test('taking someone off the allowlist: the agent no longer writes to their chat', async () => {
+  const file = path.join(dir, 'data', 'channels', 'telegram', 'local', 'config.json');
+  const cfg = () => JSON.parse(fs.readFileSync(file, 'utf8')) as { chatId: string | null };
+  const put = (chatId: string) => fs.writeFileSync(file, JSON.stringify({ ...cfg(), allow: ['1001', '3003'], chatId }));
+  const wentTo = async () => {
+    calls.length = 0;
+    await tg.telegramChannel.send(null, { parts: ['Your summary'], media: [] });
+    return calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.chat_id));
+  };
+  // 3003 wrote last, so their chat is the reply address. Taken off the list, they get nothing more.
+  put('3003');
+  assert.deepEqual(await wentTo(), ['3003']);
+  tg.setTelegramAllow(null, ['1001']);
+  assert.equal(cfg().chatId, null);
+  assert.deepEqual(await wentTo(), [], 'a removed person gets nothing');
+  // Someone else was taken off: the address is an allowed person's chat and stays.
+  put('1001');
+  tg.setTelegramAllow(null, ['1001']);
+  assert.equal(cfg().chatId, '1001');
+  assert.deepEqual(await wentTo(), ['1001']);
+  // Adding a person changes nothing.
+  tg.setTelegramAllow(null, ['1001', '3003']);
+  assert.equal(cfg().chatId, '1001');
+});
+
 test('Disconnect forgets the token and who may write', () => {
   const st = tg.telegramUnlink(null);
   assert.equal(st.bot, null);

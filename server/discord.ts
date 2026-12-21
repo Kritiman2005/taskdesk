@@ -18,7 +18,7 @@ import path from 'node:path';
 import { MEDIA_MAX, readMediaFor } from './routes/media.ts';
 import { addChannelApi } from './routes/channels.ts';
 import { getPerson, isMultiplayer } from './people.ts';
-import { botTaken, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
+import { botTaken, chatKept, claimCode, dropCodes, inOrder, inbound, keyOf, linkCode, ownWords, personOfKey, registerChannel, saveFile, say, store, unbold, type Channel } from './channels.ts';
 import { serverTextIn } from '../web/i18n/server.ts';
 import { clip } from '../web/imagerefs.ts';
 
@@ -179,8 +179,11 @@ export function setDiscordAllow(person: string | null, ids: unknown): DiscordSta
   const list = (Array.isArray(ids) ? ids : [ids]).map((x) => String(x ?? '').trim());
   if (list.some((x) => !/^\d{17,20}$/.test(x))) throw new Error('Discord user ids are 17 to 20 digits (Settings › Advanced › Developer Mode, then your profile › Copy User ID).');
   // The place in a removed user's DM goes: what they write until they are allowed again must not run then.
-  const dms = Object.fromEntries(Object.entries(files.read(person).dms ?? {}).filter(([user]) => list.includes(user)));
-  files.write(person, { allow: [...new Set(list)], dms });
+  const before = files.read(person);
+  const dms = Object.fromEntries(Object.entries(before.dms ?? {}).filter(([user]) => list.includes(user)));
+  const allow = [...new Set(list)];
+  // The reply address goes with them when it may be a removed user's direct message: nothing more is sent there.
+  files.write(person, { allow, dms, chatId: chatKept(before.allow, allow, before.chatId, (u) => dms[u]?.channel) });
   // A user added now gets their place at once, so their first message counts also when Dreamshift is away then.
   const sec = files.secret(person);
   if (sec && conns.get(keyOf(person))?.state === 'connected') queueCatchUp(person, sec.token);
